@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Chicken Memory — Francis le Coq</title>
+<link rel="icon" href="assets/roi.webp">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bangers&family=Fredoka+One&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+:root{
+  --bg1:#0d0520; --bg2:#1a0840;
+  --gold:#FFD700; --purple:#c084fc; --purple-d:#6d28d9;
+  --green:#16a34a; --green-l:#a3e635;
+  --orange:#d97706; --orange-l:#fcd34d;
+  --cyan:#0ea5e9;
+  --txt:#fff; --muted:#c9aaee;
+  --cw:72px; --ch:101px; --gap:7px; --cols:4;
+}
+html,body{height:100%}
+body{
+  background:linear-gradient(160deg,var(--bg1),var(--bg2));
+  background-attachment:fixed;
+  font-family:'Fredoka One',cursive;
+  color:var(--txt);
+  min-height:100vh;
+  display:flex; flex-direction:column; align-items:center;
+  padding:14px 14px calc(14px + env(safe-area-inset-bottom));
+  overflow-x:hidden;
+}
+body::before{
+  content:''; position:fixed; top:-120px; left:50%; transform:translateX(-50%);
+  width:380px; height:380px; border-radius:50%;
+  background:radial-gradient(circle,rgba(120,40,200,0.35),transparent 70%);
+  pointer-events:none; z-index:0;
+}
+.app{width:100%; max-width:420px; position:relative; z-index:1; display:flex; flex-direction:column; align-items:center}
+
+/* HEADER */
+.brand{display:flex; flex-direction:column; align-items:center; margin-bottom:14px; margin-top:4px}
+.brand img{width:118px; height:118px; object-fit:contain; filter:drop-shadow(0 6px 18px rgba(0,0,0,0.6)); animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-8px) rotate(1deg)}}
+.brand h1{
+  font-family:'Bangers',cursive; font-size:34px; letter-spacing:3px;
+  color:var(--gold); text-shadow:0 0 22px rgba(255,215,0,0.55),0 3px 0 rgba(0,0,0,0.35);
+  margin-top:4px; line-height:1; text-align:center;
+}
+.brand .tagline{font-size:11px; color:var(--muted); letter-spacing:1px; margin-top:3px}
+
+/* CARD PANEL */
+.card{
+  width:100%;
+  background:linear-gradient(145deg,rgba(13,5,32,0.95),rgba(30,10,65,0.95));
+  border:2px solid rgba(180,100,255,0.30);
+  border-radius:24px; padding:22px 18px;
+  box-shadow:0 0 50px rgba(120,40,200,0.35);
+}
+
+/* PLAYING FULLSCREEN */
+body.playing{padding:0; justify-content:flex-start; overflow:hidden}
+body.playing .brand{display:none}
+body.playing .app{max-width:640px; height:100vh}
+body.playing #screenGame.card{
+  border:none; border-radius:0; box-shadow:none; background:transparent;
+  padding:calc(8px + env(safe-area-inset-top)) 8px calc(10px + env(safe-area-inset-bottom));
+  height:100%; display:flex; flex-direction:column;
+}
+
+/* MENU BUTTONS */
+.menu-btn{
+  width:100%; padding:18px 18px; border:none; border-radius:16px;
+  font-family:'Bangers',cursive; font-size:22px; letter-spacing:2px;
+  color:#fff; cursor:pointer; margin-bottom:14px;
+  display:flex; align-items:center; justify-content:center; gap:12px;
+  touch-action:manipulation; transition:transform .12s,box-shadow .12s,opacity .12s;
+  position:relative; overflow:hidden;
+}
+.menu-btn:active{transform:scale(0.97)}
+.menu-btn .ico{font-size:24px; line-height:1}
+.menu-btn .lock{position:absolute; right:14px; display:flex; align-items:center; justify-content:center}
+.menu-btn .lock svg{width:22px; height:22px; display:block}
+#btnWallet{padding-right:44px; padding-top:12px; padding-bottom:12px; font-size:18px}
+.wallet-text{display:flex; flex-direction:column; align-items:center; line-height:1.1}
+.wallet-sub{font-family:'Fredoka One',cursive; font-size:10px; letter-spacing:0.5px; margin-top:3px; opacity:.95}
+.wallet-sub.ok{color:#bbf7d0}
+.wallet-sub.warn{color:#fde68a}
+
+.btn-comp-green{background:linear-gradient(135deg,#16a34a,#15803d); box-shadow:0 5px 22px rgba(22,163,74,0.45)}
+.btn-comp-orange{background:linear-gradient(135deg,#d97706,#b45309); box-shadow:0 5px 22px rgba(217,119,6,0.40)}
+.btn-comp-cyan{background:linear-gradient(135deg,#0ea5e9,#0369a1); box-shadow:0 5px 22px rgba(14,165,233,0.42)}
+.btn-wallet{background:linear-gradient(135deg,#0ea5e9,#0284c7); box-shadow:0 5px 22px rgba(14,165,233,0.45)}
+.btn-purple{background:linear-gradient(135deg,#7c3aed,#5b21b6); box-shadow:0 5px 22px rgba(124,58,237,0.45)}
+
+/* STATUS BAR / NOTE */
+.status-bar{border-radius:14px; padding:12px 14px; margin-bottom:16px; font-size:12px; line-height:1.6; font-family:'Fredoka One',cursive}
+.status-bar.franc{background:rgba(22,163,74,0.15); border:1.5px solid rgba(163,230,53,0.5); color:#86efac}
+.status-bar.no-franc{background:rgba(217,119,6,0.10); border:1.5px solid rgba(217,119,6,0.4); color:var(--orange-l)}
+.status-bar b{color:var(--gold)}
+.note-txt{text-align:center}
+.note-txt .star{color:var(--gold)}
+
+/* LANGUAGE FLAGS */
+.lang-row{display:flex; justify-content:center; gap:14px; margin-top:6px}
+.flag-btn{
+  width:66px; height:46px; border-radius:12px; cursor:pointer;
+  border:2px solid rgba(168,85,247,0.4); background:rgba(255,255,255,0.05);
+  display:flex; align-items:center; justify-content:center;
+  touch-action:manipulation; transition:transform .12s,border-color .12s; overflow:hidden;
+}
+.flag-btn:active{transform:scale(0.92)}
+.flag-btn.active{border-color:var(--gold); box-shadow:0 0 18px rgba(255,215,0,0.45)}
+.flag-btn svg{width:48px; height:32px; border-radius:4px; display:block}
+
+/* BACK BUTTON */
+.back-btn{
+  display:flex; align-items:center; gap:6px; width:100%;
+  background:rgba(109,40,217,0.2); border:1px solid rgba(168,85,247,0.4);
+  color:#a78bfa; font-size:14px; font-family:'Fredoka One',cursive;
+  cursor:pointer; margin-bottom:16px; padding:9px 14px; border-radius:10px;
+  touch-action:manipulation; transition:opacity .12s,transform .12s;
+}
+.back-btn:active{opacity:.7; transform:scale(0.98)}
+.back-btn::before{content:'←'; font-size:18px; font-weight:bold}
+
+/* MODE BLOCKS */
+.mode-block{margin-bottom:18px}
+.mode-block .menu-btn{margin-bottom:8px}
+.mode-sub{font-size:11px; color:var(--muted); text-align:center; margin:-4px 0 6px}
+.best-line{display:flex; justify-content:space-around; gap:8px;
+  background:rgba(255,255,255,0.04); border:1px solid rgba(168,85,247,0.25);
+  border-radius:12px; padding:8px 10px; font-size:12px; color:var(--muted)}
+.best-line .bv{font-family:'Bangers',cursive; letter-spacing:1px; font-size:16px; display:block; margin-top:2px; text-align:center}
+.best-line .bv.s{color:var(--green-l)}
+.best-line .bv.t{color:var(--gold)}
+.best-line .bcell{flex:1; text-align:center}
+
+/* GAME TOP */
+.game-top{display:flex; align-items:center; justify-content:space-between; width:100%; margin-bottom:6px; gap:8px; flex:0 0 auto}
+.game-top .back-btn{margin-bottom:0; width:auto; padding:7px 12px}
+.game-top .lvl-badge{font-family:'Bangers',cursive; letter-spacing:1px; font-size:15px; color:var(--gold); flex:1; text-align:center}
+.g-hud{display:flex; gap:7px; flex-wrap:wrap; justify-content:center; width:100%; margin-bottom:7px; flex:0 0 auto}
+.g-hud .chip{
+  background:rgba(255,255,255,0.06); border:1px solid rgba(168,85,247,0.3);
+  border-radius:12px; padding:4px 11px; font-size:12px; display:flex; flex-direction:column; align-items:center; line-height:1.15}
+.g-hud .chip .lab{font-size:9px; color:var(--muted); letter-spacing:.5px}
+.g-hud .chip .num{font-family:'Bangers',cursive; font-size:17px; letter-spacing:1px}
+.chip.time .num{color:var(--cyan)}
+.chip.score .num{color:var(--green-l)}
+.chip.moves .num{color:var(--gold)}
+.chip.pairs .num{color:var(--purple)}
+
+/* BOARD */
+#boardWrap{flex:1 1 auto; min-height:0; width:100%; display:flex; align-items:center; justify-content:center}
+#board{
+  display:grid; grid-template-columns:repeat(var(--cols),var(--cw));
+  gap:var(--gap); justify-content:center; align-content:center;
+}
+#board.dealing{opacity:.35; pointer-events:none}
+
+/* TILE (flip card) */
+.tile{
+  width:var(--cw); height:var(--ch); position:relative;
+  perspective:800px; cursor:pointer; touch-action:manipulation;
+}
+.tile-inner{
+  position:absolute; inset:0; transform-style:preserve-3d;
+  transition:transform .42s cubic-bezier(.28,1.15,.5,1);
+}
+.tile.up .tile-inner{transform:rotateY(180deg)}
+.tile-face,.tile-back{
+  position:absolute; inset:0; border-radius:calc(var(--cw)*0.12);
+  backface-visibility:hidden; -webkit-backface-visibility:hidden; overflow:hidden;
+  box-shadow:0 4px 10px rgba(0,0,0,0.42);
+}
+/* back — same purple/gold back as Chicken Solitaire */
+.tile-back{
+  background:
+    radial-gradient(ellipse at 50% 46%,rgba(255,215,0,0.28) 0 27%,transparent 29%),
+    repeating-linear-gradient(42deg,rgba(255,255,255,0.075) 0 5px,transparent 5px 10px),
+    linear-gradient(150deg,#8b5cf6 0%,#5b21b6 52%,#33106f 100%);
+  border:1px solid rgba(217,190,255,0.68);
+}
+.tile-back::before{
+  content:''; position:absolute; inset:7%; border-radius:calc(var(--cw)*0.10);
+  border:1px solid rgba(255,255,255,0.18);
+  background:radial-gradient(ellipse at 50% 50%,rgba(255,255,255,0.10),transparent 58%);
+}
+.tile-back::after{
+  content:''; position:absolute; inset:18% 15%; border-radius:50%;
+  background:radial-gradient(circle at 38% 30%,#fff2a8 0%,#f7cf4a 45%,#b98212 100%);
+  box-shadow:0 0 0 2px rgba(255,255,255,0.30) inset,0 3px 10px rgba(0,0,0,0.35),0 0 16px rgba(255,215,0,0.26);
+  opacity:0.95;
+}
+.tile-face{
+  transform:rotateY(180deg);
+  background:linear-gradient(160deg,#fffdf7 0%,#f8f1df 56%,#eadcc1 100%);
+  border:1px solid rgba(55,38,18,0.22);
+}
+.tile-face img{
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+  display:block; border-radius:inherit; pointer-events:none; -webkit-user-drag:none; user-drag:none;
+}
+/* rank badge — the artwork repeats across suits, so the identity stays readable */
+.tile-face .badge{
+  position:absolute; z-index:2; top:3%; left:3%;
+  min-width:calc(var(--cw)*0.30); padding:calc(var(--cw)*0.03) calc(var(--cw)*0.05);
+  border-radius:calc(var(--cw)*0.09);
+  background:rgba(255,253,247,0.90); border:1px solid rgba(55,38,18,0.28);
+  box-shadow:0 1px 3px rgba(0,0,0,0.25);
+  font-family:'Bangers',cursive; letter-spacing:.5px; line-height:1;
+  display:flex; align-items:center; justify-content:center; gap:calc(var(--cw)*0.03);
+}
+.tile-face .badge .r{font-size:calc(var(--cw)*0.26)}
+.tile-face .badge .s{font-size:calc(var(--cw)*0.24)}
+.tile-face.red .badge{color:#d81f2a}
+.tile-face.black .badge{color:#141422}
+
+.tile.matched{pointer-events:none}
+.tile.matched .tile-face{
+  box-shadow:0 0 0 2px var(--gold),0 0 18px rgba(255,215,0,0.55);
+  animation:matchpop .45s cubic-bezier(.2,1.5,.5,1);
+}
+@keyframes matchpop{0%{transform:rotateY(180deg) scale(1)}45%{transform:rotateY(180deg) scale(1.11)}100%{transform:rotateY(180deg) scale(1)}}
+.tile.faded .tile-inner{opacity:.62; transition:opacity .4s}
+.tile.wrong .tile-face{box-shadow:0 0 0 2px #ef4444,0 0 16px rgba(239,68,68,0.55); animation:shake .32s}
+@keyframes shake{0%,100%{transform:rotateY(180deg) translateX(0)}25%{transform:rotateY(180deg) translateX(-4px)}75%{transform:rotateY(180deg) translateX(4px)}}
+.tile.peek .tile-face{box-shadow:0 0 0 3px #7CFC00,0 0 22px rgba(124,252,0,0.75)}
+.tile:not(.up):not(.matched):active .tile-inner{transform:scale(0.95)}
+
+/* COMBO FLOATER */
+.combo-pop{
+  position:fixed; z-index:70; pointer-events:none;
+  font-family:'Bangers',cursive; letter-spacing:2px; font-size:26px; color:var(--gold);
+  text-shadow:0 0 18px rgba(255,215,0,0.85),0 3px 0 rgba(0,0,0,0.4);
+  animation:combofly 1s ease-out forwards;
+}
+@keyframes combofly{0%{opacity:0; transform:translate(-50%,0) scale(.6)}25%{opacity:1; transform:translate(-50%,-14px) scale(1.15)}100%{opacity:0; transform:translate(-50%,-52px) scale(1)}}
+
+/* CONTROL BAR */
+.ctrl-bar{display:flex; gap:8px; justify-content:center; width:100%; max-width:560px; margin:10px auto 0; flex-wrap:wrap; flex:0 0 auto}
+.ctrl-btn{
+  background:rgba(124,58,237,0.35); border:1.5px solid rgba(168,85,247,0.45);
+  border-radius:12px; padding:10px 14px; font-family:'Fredoka One',cursive; font-size:13px;
+  color:#fff; cursor:pointer; touch-action:manipulation; transition:transform .1s; position:relative;
+  display:flex; align-items:center; gap:6px;
+}
+.ctrl-btn:active{transform:scale(0.94)}
+.ctrl-btn.hint.locked{background:linear-gradient(135deg,#d97706,#b45309); border-color:rgba(252,211,77,0.5)}
+.ctrl-btn.hint svg{width:16px; height:16px}
+
+/* OVERLAYS / MODAL */
+.overlay{
+  position:fixed; inset:0; z-index:50; display:none;
+  align-items:center; justify-content:center; padding:24px;
+  background:rgba(5,2,15,0.82); backdrop-filter:blur(6px);
+}
+.overlay.show{display:flex; animation:fadein .25s}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.modal{
+  width:100%; max-width:340px; text-align:center;
+  background:linear-gradient(145deg,rgba(13,5,32,0.98),rgba(30,10,65,0.98));
+  border:2px solid rgba(180,100,255,0.4); border-radius:24px; padding:26px 22px;
+  box-shadow:0 0 60px rgba(120,40,200,0.5); animation:pop .3s cubic-bezier(.2,1.4,.5,1)
+}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+.modal img{width:120px; height:120px; object-fit:contain; margin-bottom:10px; filter:drop-shadow(0 6px 16px rgba(0,0,0,0.6))}
+.modal h2{font-family:'Bangers',cursive; font-size:30px; letter-spacing:2px; margin-bottom:8px}
+.modal h2.locked{color:var(--orange-l)}
+.modal p{font-size:13px; color:var(--muted); line-height:1.7; margin-bottom:18px}
+.modal p b{color:var(--gold)}
+.modal .mbtn{
+  width:100%; padding:14px; border:none; border-radius:14px; margin-bottom:10px;
+  font-family:'Bangers',cursive; font-size:18px; letter-spacing:1px; color:#fff;
+  cursor:pointer; touch-action:manipulation; transition:transform .1s;
+}
+.modal .mbtn:active{transform:scale(0.96)}
+
+/* WIN OVERLAY (card cascade + fireworks -> Bravo box) */
+.win-overlay{position:fixed; inset:0; z-index:80; display:none; overflow:hidden;
+  background:radial-gradient(circle at 50% 35%,#2a0d5c,#0a0418 75%);}
+.win-overlay.show{display:block; animation:fadein .3s}
+#fw{position:absolute; inset:0; width:100%; height:100%; z-index:1}
+#cascade{position:absolute; inset:0; width:100%; height:100%; z-index:2}
+.win-skip{position:absolute; z-index:3; bottom:calc(24px + env(safe-area-inset-bottom)); left:50%;
+  transform:translateX(-50%); color:#fff; font-family:'Fredoka One',cursive; font-size:13px;
+  background:rgba(0,0,0,0.42); padding:8px 18px; border-radius:999px; border:1px solid rgba(255,215,0,0.45);
+  box-shadow:0 4px 18px rgba(0,0,0,0.4); animation:skippulse 1.4s ease-in-out infinite; pointer-events:none}
+@keyframes skippulse{0%,100%{opacity:.55}50%{opacity:1}}
+.win-content{position:absolute; inset:0; z-index:4; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; padding:14px 18px calc(18px + env(safe-area-inset-bottom));
+  overflow-y:auto;}
+/* the cascade paints the screen white behind this, so the box carries its own dark ground */
+.bravo-float{width:min(340px,90%); margin:auto; text-align:center;
+  display:flex; flex-direction:column; align-items:center; gap:10px;
+  background:linear-gradient(145deg,rgba(11,4,27,0.90),rgba(28,9,62,0.90));
+  border:2px solid rgba(255,215,0,0.38); border-radius:24px; padding:22px 18px;
+  box-shadow:0 0 60px rgba(0,0,0,0.65),0 0 40px rgba(120,40,200,0.35);
+  backdrop-filter:blur(3px);
+  animation:pop .45s cubic-bezier(.2,1.4,.5,1)}
+.win-title{font-family:'Bangers',cursive; font-size:48px; letter-spacing:3px; color:var(--gold);
+  text-shadow:0 0 30px rgba(255,215,0,0.9),0 4px 0 rgba(0,0,0,0.4); text-align:center;
+  animation:wtpop .6s cubic-bezier(.2,1.5,.5,1)}
+@keyframes wtpop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.win-record{font-family:'Bangers',cursive; letter-spacing:2px; font-size:18px; color:var(--green-l);
+  text-shadow:0 0 14px rgba(163,230,53,0.6)}
+.win-stats{display:flex; gap:12px; margin:4px 0 14px; flex-wrap:wrap; justify-content:center}
+.win-stats .ws{background:rgba(0,0,0,0.35); border:1.5px solid rgba(255,215,0,0.4); border-radius:14px;
+  padding:8px 16px; text-align:center; backdrop-filter:blur(2px)}
+.win-stats .ws .l{font-size:10px; color:var(--muted); letter-spacing:.5px}
+.win-stats .ws .v{font-family:'Bangers',cursive; font-size:22px; letter-spacing:1px}
+.win-stats .ws.s .v{color:var(--green-l)} .win-stats .ws.t .v{color:var(--cyan)} .win-stats .ws.r .v{color:var(--gold)}
+.win-btns{width:100%; max-width:300px}
+.win-btns .mbtn{width:100%; padding:15px; border:none; border-radius:14px; margin-bottom:12px;
+  font-family:'Bangers',cursive; font-size:19px; letter-spacing:1px; color:#fff; cursor:pointer; transition:transform .1s;
+  box-shadow:0 8px 26px rgba(0,0,0,0.55)}
+.win-btns .mbtn:active{transform:scale(0.96)}
+
+/* TUTORIAL */
+.tuto-overlay{position:fixed; inset:0; z-index:130; display:none; align-items:center; justify-content:center;
+  padding:14px; background:rgba(6,3,16,0.86); backdrop-filter:blur(4px)}
+.tuto-overlay.show{display:flex; animation:fadein .25s}
+.tuto-card{display:flex; gap:18px; align-items:center; width:min(600px,96%); max-height:94vh; overflow:auto;
+  background:linear-gradient(145deg,rgba(13,5,32,0.97),rgba(30,10,65,0.97));
+  border:2px solid rgba(180,100,255,0.4); border-radius:20px; padding:16px 18px;
+  box-shadow:0 0 55px rgba(120,40,200,0.55); flex-wrap:wrap; justify-content:center}
+.tuto-left{flex:0 0 auto}
+.tuto-right{flex:1 1 230px; text-align:left; min-width:0}
+.tuto-title{font-family:'Bangers',cursive; font-size:25px; letter-spacing:2px; color:var(--gold);
+  text-shadow:0 0 16px rgba(255,215,0,0.5); margin-bottom:9px}
+.tuto-demo{position:relative; width:196px; height:112px}
+.td-card{position:absolute; width:60px; height:84px; border-radius:8px; overflow:hidden; top:14px;
+  border:1px solid rgba(55,38,18,0.3); box-shadow:0 4px 10px rgba(0,0,0,0.42)}
+.td-card img{width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; -webkit-user-drag:none}
+.td-back{background:
+    radial-gradient(ellipse at 50% 46%,rgba(255,215,0,0.28) 0 27%,transparent 29%),
+    repeating-linear-gradient(42deg,rgba(255,255,255,0.075) 0 5px,transparent 5px 10px),
+    linear-gradient(150deg,#8b5cf6 0%,#5b21b6 52%,#33106f 100%);
+  border:1px solid rgba(217,190,255,0.68)}
+.td-a{left:8px} .td-b{left:128px}
+.td-a img,.td-b img{animation:tdReveal 3.6s ease-in-out infinite}
+.td-a .td-back,.td-b .td-back{position:absolute; inset:0; animation:tdHide 3.6s ease-in-out infinite}
+@keyframes tdReveal{0%,18%{opacity:0}26%,86%{opacity:1}94%,100%{opacity:0}}
+@keyframes tdHide{0%,18%{opacity:1}26%,86%{opacity:0}94%,100%{opacity:1}}
+.td-b img,.td-b .td-back{animation-delay:.5s}
+.tuto-hand{position:absolute; top:64px; left:26px; font-size:27px; z-index:6; pointer-events:none;
+  filter:drop-shadow(0 3px 3px rgba(0,0,0,0.5)); animation:tdHand 3.6s ease-in-out infinite}
+@keyframes tdHand{
+  0%,8%{transform:translate(0,0)}
+  14%{transform:translate(0,6px)}
+  20%{transform:translate(0,-2px)}
+  40%{transform:translate(120px,-2px)}
+  46%{transform:translate(120px,6px)}
+  54%,100%{transform:translate(120px,0)}}
+.tuto-tips{display:flex; flex-direction:column; gap:7px; margin:0 0 12px}
+.tuto-tip{display:flex; align-items:center; gap:10px; font-size:13px; line-height:1.25; color:#ecdcff;
+  background:rgba(255,255,255,0.05); border:1px solid rgba(168,85,247,0.25); border-radius:11px; padding:8px 11px}
+.tuto-tip.primary{border-color:rgba(255,215,0,0.45); background:rgba(255,215,0,0.10); color:#fff}
+.tuto-tip .ic{font-size:18px; flex:0 0 auto}
+.tuto-go{width:100%; padding:12px; border:none; border-radius:13px; font-family:'Bangers',cursive;
+  font-size:18px; letter-spacing:1px; color:#fff; cursor:pointer; touch-action:manipulation;
+  background:linear-gradient(135deg,#16a34a,#15803d); box-shadow:0 5px 22px rgba(22,163,74,0.45); transition:transform .1s}
+.tuto-go:active{transform:scale(0.97)}
+.tuto-skip{position:absolute; z-index:131; bottom:calc(16px + env(safe-area-inset-bottom)); right:16px;
+  background:rgba(0,0,0,0.5); color:#fff; border:1px solid rgba(255,215,0,0.4); border-radius:999px;
+  padding:9px 18px; font-family:'Fredoka One',cursive; font-size:13px; cursor:pointer; touch-action:manipulation;
+  box-shadow:0 4px 16px rgba(0,0,0,0.4); transition:transform .1s}
+.tuto-skip:active{transform:scale(0.95)}
+
+/* TOAST */
+.toast{
+  position:fixed; bottom:90px; left:50%; transform:translateX(-50%) translateY(20px);
+  background:rgba(124,58,237,0.95); color:#fff; padding:12px 18px; border-radius:14px;
+  font-size:13px; z-index:120; opacity:0; transition:opacity .25s,transform .25s; max-width:90%;
+  text-align:center; box-shadow:0 6px 24px rgba(0,0,0,0.5); pointer-events:none; font-family:'Fredoka One',cursive;
+}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="brand">
+    <img alt="Roi" id="brandImg" src="assets/roi.webp">
+    <h1>CHICKEN<br>MEMORY</h1>
+    <div class="tagline" id="tagline">FRANCIS LE COQ</div>
+  </div>
+
+  <!-- MENU -->
+  <div class="card" id="screenMenu">
+    <button class="menu-btn btn-comp-green" onclick="show('screenModes')">
+      <span class="ico">🃏</span><span id="lblPlay">JOUER</span>
+    </button>
+    <button class="menu-btn btn-wallet" id="btnWallet" onclick="goConnectWallet()">
+      <span class="ico">👛</span>
+      <span class="wallet-text"><span id="lblWallet">CONNECT WALLET</span><span class="wallet-sub" id="walletSub"></span></span>
+      <span class="lock" id="walletLock"></span>
+    </button>
+    <div class="status-bar" id="statusBar"></div>
+    <div class="lang-row">
+      <button class="flag-btn" id="flagFR" onclick="setLang('fr')">
+        <svg viewBox="0 0 3 2"><rect width="1" height="2" x="0" fill="#0055A4"/><rect width="1" height="2" x="1" fill="#fff"/><rect width="1" height="2" x="2" fill="#EF4135"/></svg>
+      </button>
+      <button class="flag-btn" id="flagEN" onclick="setLang('en')">
+        <svg viewBox="0 0 60 30"><clipPath id="ukc"><rect width="60" height="30"/></clipPath><g clip-path="url(#ukc)"><rect width="60" height="30" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" stroke="#C8102E" stroke-width="4"/><path d="M30,0 30,30M0,15 60,15" stroke="#fff" stroke-width="10"/><path d="M30,0 30,30M0,15 60,15" stroke="#C8102E" stroke-width="6"/></g></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODES -->
+  <div class="card hidden" id="screenModes">
+    <button class="back-btn" id="backModes" onclick="show('screenMenu')">Retour</button>
+
+    <div class="mode-block">
+      <button class="menu-btn btn-comp-green" onclick="startGame('easy')">
+        <span class="ico">🐣</span><span id="lblModeEasy">FACILE</span>
+      </button>
+      <div class="mode-sub" id="subEasy"></div>
+      <div class="best-line">
+        <div class="bcell"><span id="lblBestEasy">Meilleur score</span><span class="bv s" id="bestEasyS">—</span></div>
+        <div class="bcell"><span id="lblTimeEasy">Meilleur temps</span><span class="bv t" id="bestEasyT">—</span></div>
+      </div>
+    </div>
+
+    <div class="mode-block">
+      <button class="menu-btn btn-comp-cyan" onclick="startGame('normal')">
+        <span class="ico">🐓</span><span id="lblModeNormal">NORMAL</span>
+      </button>
+      <div class="mode-sub" id="subNormal"></div>
+      <div class="best-line">
+        <div class="bcell"><span id="lblBestNormal">Meilleur score</span><span class="bv s" id="bestNormalS">—</span></div>
+        <div class="bcell"><span id="lblTimeNormal">Meilleur temps</span><span class="bv t" id="bestNormalT">—</span></div>
+      </div>
+    </div>
+
+    <div class="mode-block">
+      <button class="menu-btn btn-comp-orange" id="btnModeExpert" onclick="onModeExpert()">
+        <span class="ico">👑</span><span id="lblModeExpert">EXPERT</span>
+        <span class="lock" id="expertLock"></span>
+      </button>
+      <div class="mode-sub" id="subExpert"></div>
+      <div class="best-line">
+        <div class="bcell"><span id="lblBestExpert">Meilleur score</span><span class="bv s" id="bestExpertS">—</span></div>
+        <div class="bcell"><span id="lblTimeExpert">Meilleur temps</span><span class="bv t" id="bestExpertT">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div class="card hidden" id="screenGame">
+    <div class="game-top">
+      <button class="back-btn" id="backGame" onclick="quitGame()">Menu</button>
+      <span class="lvl-badge" id="gameBadge"></span>
+    </div>
+    <div class="g-hud" id="gHud"></div>
+    <div id="boardWrap"><div id="board"></div></div>
+    <div class="ctrl-bar">
+      <button class="ctrl-btn" onclick="newDeal()">🔄 <span id="lblNew">Nouvelle</span></button>
+      <button class="ctrl-btn hint" id="hintBtn" onclick="useHint()"></button>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+
+<!-- WIN -->
+<div class="win-overlay" id="winOverlay">
+  <canvas id="fw"></canvas>
+  <canvas id="cascade"></canvas>
+  <div class="win-skip hidden" id="winSkip"></div>
+  <div class="win-content hidden" id="winContent"></div>
+</div>
+
+<!-- TUTORIAL -->
+<div class="tuto-overlay" id="tutoOverlay">
+  <div class="tuto-card">
+    <div class="tuto-left">
+      <div class="tuto-demo">
+        <div class="td-card td-a"><img src="assets/card-art/k-spades.webp" alt="K"><div class="td-back"></div></div>
+        <div class="td-card td-b"><img src="assets/card-art/k-spades.webp" alt="K"><div class="td-back"></div></div>
+        <div class="tuto-hand">👆</div>
+      </div>
+    </div>
+    <div class="tuto-right">
+      <div class="tuto-title" id="tutoTitle">COMMENT JOUER</div>
+      <div class="tuto-tips">
+        <div class="tuto-tip primary"><span class="ic">👆</span><span id="tutoTap">Retourne deux cartes</span></div>
+        <div class="tuto-tip"><span class="ic">🃏</span><span id="tutoPair">Deux cartes identiques = paire gagnée</span></div>
+        <div class="tuto-tip"><span class="ic">🔥</span><span id="tutoCombo">Enchaîne les paires pour le combo</span></div>
+      </div>
+      <button class="tuto-go" id="tutoGo" onclick="dismissTutorial()">C'EST PARTI !</button>
+    </div>
+  </div>
+  <button class="tuto-skip" id="tutoSkip" onclick="dismissTutorial()">Passer ▸</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const tg = window.Telegram?.WebApp;
+const WALLET_PAGE = 'https://franclecoq.github.io/Wallet/connect-wallet.html';
+const BACKEND     = 'https://mubqtnqulpyehkgubhnh.supabase.co/functions/v1';
+
+/* ---------- i18n ---------- */
+const I18N = {
+  fr:{
+    tagline:'FRANCIS LE COQ', play:'JOUER', wallet:'CONNECT WALLET',
+    modeEasy:'FACILE', modeNormal:'NORMAL', modeExpert:'EXPERT',
+    pairsSub:p=>`${p} paires · ${p*2} cartes`,
+    bestScore:'Meilleur score', bestTime:'Meilleur temps', none:'—',
+    retour:'Retour', menu:'Menu', newGame:'Nouvelle', hint:'Indice',
+    note:'🔓 Débloque le mode <b>EXPERT</b> et les <b>indices</b> pour les détenteurs de <b>$FRANC</b> ou une <span class="star">⭐</span>',
+    wConnected:'✅ Connecté', wNoFranc:'⚠️ Connecté — aucun $FRANC', wNotConnected:'Non connecté',
+    lockedTitle:'RÉSERVÉ AUX HOLDERS',
+    lockedMode:'Le mode <b>EXPERT</b> est réservé aux détenteurs de <b>$FRANC</b> ou d\'une <b>⭐</b>.<br>Connecte ton wallet pour le débloquer !',
+    lockedHint:'Les <b>indices</b> sont réservés aux détenteurs de <b>$FRANC</b> ou d\'une <b>⭐</b>.<br>Connecte ton wallet pour les débloquer !',
+    btnConnect:'👛 Connecter le wallet', btnClose:'Fermer',
+    scoreLbl:'SCORE', timeLbl:'TEMPS', movesLbl:'COUPS', pairsLbl:'PAIRES',
+    dealing:'Distribution...',
+    bravo:'🎉 BRAVO ! 🎉', tapContinue:'Tape pour continuer',
+    newRecord:'⭐ NOUVEAU RECORD ⭐',
+    tutoTitle:'COMMENT JOUER', tutoTap:'Retourne deux cartes',
+    tutoPair:'Deux cartes identiques = paire gagnée',
+    tutoCombo:'Enchaîne les paires pour le combo',
+    tutoGo:'C\'EST PARTI !', tutoSkip:'Passer ▸',
+    replay:'Rejouer', toMenu:'Menu',
+    noHints:'Plus d\'indices !', hintsLeft:'Indices',
+    comboLbl:c=>`COMBO x${c} !`, perfect:'SANS FAUTE !'
+  },
+  en:{
+    tagline:'FRANCIS THE ROOSTER', play:'PLAY', wallet:'CONNECT WALLET',
+    modeEasy:'EASY', modeNormal:'NORMAL', modeExpert:'EXPERT',
+    pairsSub:p=>`${p} pairs · ${p*2} cards`,
+    bestScore:'Best score', bestTime:'Best time', none:'—',
+    retour:'Back', menu:'Menu', newGame:'New', hint:'Hint',
+    note:'🔓 Unlock <b>EXPERT</b> mode and <b>hints</b> for <b>$FRANC</b> holders or a <span class="star">⭐</span>',
+    wConnected:'✅ Connected', wNoFranc:'⚠️ Connected — no $FRANC', wNotConnected:'Not connected',
+    lockedTitle:'HOLDERS ONLY',
+    lockedMode:'<b>EXPERT</b> mode is reserved for <b>$FRANC</b> holders or a <b>⭐</b>.<br>Connect your wallet to unlock it!',
+    lockedHint:'<b>Hints</b> are reserved for <b>$FRANC</b> holders or a <b>⭐</b>.<br>Connect your wallet to unlock them!',
+    btnConnect:'👛 Connect wallet', btnClose:'Close',
+    scoreLbl:'SCORE', timeLbl:'TIME', movesLbl:'MOVES', pairsLbl:'PAIRS',
+    dealing:'Dealing...',
+    bravo:'🎉 BRAVO! 🎉', tapContinue:'Tap to continue',
+    newRecord:'⭐ NEW RECORD ⭐',
+    tutoTitle:'HOW TO PLAY', tutoTap:'Flip two cards',
+    tutoPair:'Two identical cards = pair won',
+    tutoCombo:'Chain pairs to build your combo',
+    tutoGo:'LET\'S GO!', tutoSkip:'Skip ▸',
+    replay:'Replay', toMenu:'Menu',
+    noHints:'No hints left!', hintsLeft:'Hints',
+    comboLbl:c=>`COMBO x${c}!`, perfect:'FLAWLESS!'
+  }
+};
+let lang = localStorage.getItem('cm_lang') || 'fr';
+function t(k){return I18N[lang][k];}
+
+/* ---------- Deck ---------- */
+const SUITS = [
+  {key:'spades',   sym:'♠', color:'black'},
+  {key:'hearts',   sym:'♥', color:'red'},
+  {key:'diamonds', sym:'♦', color:'red'},
+  {key:'clubs',    sym:'♣', color:'black'}
+];
+/* Face ranks first: the Roi / Reine / Valet artwork is the most characterful,
+   and the pip cards all share one rooster drawing. */
+const FACE_RANKS = ['k','q','j','a'];
+const PIP_RANKS  = ['2','3','4','5','6','7','8','9','10'];
+const RANK_LABEL = {a:'A', j:'J', q:'Q', k:'K'};
+function rankLabel(r){ return RANK_LABEL[r] || r; }
+function artSrc(rank,suit){ return `assets/card-art/${rank}-${suit}.webp`; }
+
+const MODES = {
+  easy:   {pairs:6,  cols:3, hints:3, label:'modeEasy'},
+  normal: {pairs:10, cols:4, hints:3, label:'modeNormal'},
+  expert: {pairs:15, cols:5, hints:3, label:'modeExpert'}
+};
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0; [a[i],a[j]]=[a[j],a[i]];} return a; }
+
+/* Pick `n` visually distinct cards: one suit per rank as long as ranks last,
+   then reuse a rank only with the opposite colour so the two stay tellable apart. */
+function pickCards(n){
+  const ranks = shuffle(FACE_RANKS.slice()).concat(shuffle(PIP_RANKS.slice()));
+  const usedColors = {};
+  const out = [];
+  for(let i=0;i<n;i++){
+    const rank = ranks[i % ranks.length];
+    const taken = usedColors[rank] || [];
+    let pool = SUITS.filter(s=>!taken.includes(s.color));
+    if(!pool.length) pool = SUITS.filter(s=>!taken.includes(s.key));
+    if(!pool.length) pool = SUITS;
+    const suit = pool[(Math.random()*pool.length)|0];
+    usedColors[rank] = taken.concat([suit.color, suit.key]);
+    out.push({rank, suit});
+  }
+  return out;
+}
+
+/* ---------- Holder state (same logic as the other Francis le Coq games) ---------- */
+let isHolder = JSON.parse(localStorage.getItem('flc_holder') || 'false');
+let francBalance = Number(localStorage.getItem('flc_balance') || 0);
+let unlockReason = localStorage.getItem('flc_reason') || null;
+let walletLinked = JSON.parse(localStorage.getItem('flc_walletLinked') || 'false');
+
+async function detectHolder(){
+  if(tg?.initData){
+    try{
+      const res=await fetch(BACKEND+'/check-franc',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({initData:tg.initData})
+      });
+      const d=await res.json();
+      walletLinked = !!(d && d.walletLinked);
+      isHolder = !!(d && (d.unlocked ?? (d.walletLinked && d.hasFranc)));
+      unlockReason = (d && d.reason) || (isHolder ? 'solana' : null);
+      francBalance = isHolder ? Number(d.balance || 0) : 0;
+      localStorage.setItem('flc_holder',JSON.stringify(isHolder));
+      localStorage.setItem('flc_balance',String(francBalance));
+      localStorage.setItem('flc_walletLinked',JSON.stringify(walletLinked));
+      localStorage.setItem('flc_reason', unlockReason || '');
+    }catch(e){/* keep cached */}
+  }
+  renderWalletStatus(); renderStatusBar(); renderModeLocks(); updateHintBtn();
+}
+
+function lockSvg(open){
+  if(open){
+    return `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M7 10V7a5 5 0 0 1 9.6-2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+      <rect x="4" y="10" width="14" height="10" rx="2.5" fill="#fff"/>
+      <circle cx="11" cy="14.5" r="1.6" fill="#15803d"/>
+      <rect x="10.2" y="14.5" width="1.6" height="3.2" rx="0.8" fill="#15803d"/></svg>`;
+  }
+  return `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    <rect x="4.5" y="10" width="15" height="10" rx="2.5" fill="#fff"/>
+    <circle cx="12" cy="14.5" r="1.6" fill="#b45309"/>
+    <rect x="11.2" y="14.5" width="1.6" height="3.2" rx="0.8" fill="#b45309"/></svg>`;
+}
+
+function renderWalletStatus(){
+  const sub=document.getElementById('walletSub');
+  const lock=document.getElementById('walletLock');
+  const btn=document.getElementById('btnWallet');
+  if(!sub||!lock||!btn)return;
+  btn.classList.remove('btn-wallet','btn-comp-green','btn-comp-orange');
+  if(isHolder){
+    lock.innerHTML=lockSvg(true);
+    btn.classList.add('btn-comp-green');
+    sub.className='wallet-sub ok';
+    if(unlockReason==='stars'){ sub.textContent='Unlocked via ⭐'; }
+    else { const sym=unlockReason==='ton'?'💎':'◎'; const bal=francBalance?Number(francBalance).toLocaleString():'?'; sub.textContent=`${t('wConnected')} ${sym} · ${bal} $FRANC`; }
+  } else if(walletLinked){
+    sub.className='wallet-sub warn'; sub.textContent=t('wNoFranc');
+    lock.innerHTML=lockSvg(false); btn.classList.add('btn-comp-orange');
+  } else {
+    sub.className='wallet-sub warn'; sub.textContent=t('wNotConnected');
+    lock.innerHTML=lockSvg(false); btn.classList.add('btn-comp-orange');
+  }
+}
+function renderStatusBar(){
+  const bar=document.getElementById('statusBar');
+  bar.className='status-bar '+(isHolder?'franc':'no-franc');
+  bar.innerHTML=`<div class="note-txt">${t('note')}</div>`;
+}
+function goConnectWallet(){ window.location.href=WALLET_PAGE; }
+
+/* ---------- Best scores / times ---------- */
+function bestKey(mode,kind){ return `cm_${kind}_${mode}`; }
+function getBest(mode,kind){ const v=localStorage.getItem(bestKey(mode,kind)); return v===null?null:+v; }
+function setBest(mode,kind,val){ localStorage.setItem(bestKey(mode,kind),String(val)); }
+function fmtTime(ms){ if(ms==null)return t('none'); const s=Math.floor(ms/1000); const m=Math.floor(s/60); return `${m}:${String(s%60).padStart(2,'0')}`; }
+function renderModeBests(){
+  for(const [mode,ids] of Object.entries({
+    easy:['bestEasyS','bestEasyT'], normal:['bestNormalS','bestNormalT'], expert:['bestExpertS','bestExpertT']
+  })){
+    const s=getBest(mode,'score'), tm=getBest(mode,'time');
+    document.getElementById(ids[0]).textContent = s==null?t('none'):s;
+    document.getElementById(ids[1]).textContent = fmtTime(tm);
+  }
+}
+function renderModeLocks(){
+  const btn=document.getElementById('btnModeExpert');
+  const lock=document.getElementById('expertLock');
+  btn.classList.remove('btn-comp-green','btn-comp-orange');
+  if(isHolder){ btn.classList.add('btn-comp-green'); lock.innerHTML=lockSvg(true); }
+  else { btn.classList.add('btn-comp-orange'); lock.innerHTML=lockSvg(false); }
+}
+function onModeExpert(){ if(isHolder) startGame('expert'); else showLockModal('mode'); }
+
+/* ---------- Screen management ---------- */
+const SCREENS=['screenMenu','screenModes','screenGame'];
+function show(id){
+  SCREENS.forEach(s=>document.getElementById(s).classList.toggle('hidden', s!==id));
+  document.body.classList.toggle('playing', id==='screenGame');
+  const brand=document.getElementById('brandImg');
+  if(id==='screenMenu'){ brand.src='assets/roi.webp'; brand.alt='Roi'; }
+  else if(id==='screenModes'){ brand.src='assets/reine.webp'; brand.alt='Reine'; renderModeBests(); renderModeLocks(); }
+  if(id!=='screenGame') stopTimer();
+  window.scrollTo(0,0);
+}
+
+/* ---------- Language ---------- */
+function setLang(l){
+  lang=l; localStorage.setItem('cm_lang',l);
+  document.getElementById('flagFR').classList.toggle('active', l==='fr');
+  document.getElementById('flagEN').classList.toggle('active', l==='en');
+  applyLang();
+}
+function applyLang(){
+  document.getElementById('tagline').textContent=t('tagline');
+  document.getElementById('lblPlay').textContent=t('play');
+  document.getElementById('lblWallet').textContent=t('wallet');
+  document.getElementById('lblModeEasy').textContent=t('modeEasy');
+  document.getElementById('lblModeNormal').textContent=t('modeNormal');
+  document.getElementById('lblModeExpert').textContent=t('modeExpert');
+  document.getElementById('subEasy').textContent=t('pairsSub')(MODES.easy.pairs);
+  document.getElementById('subNormal').textContent=t('pairsSub')(MODES.normal.pairs);
+  document.getElementById('subExpert').textContent=t('pairsSub')(MODES.expert.pairs);
+  for(const id of ['lblBestEasy','lblBestNormal','lblBestExpert']) document.getElementById(id).textContent=t('bestScore');
+  for(const id of ['lblTimeEasy','lblTimeNormal','lblTimeExpert']) document.getElementById(id).textContent=t('bestTime');
+  document.getElementById('backModes').textContent=t('retour');
+  document.getElementById('backGame').textContent=t('menu');
+  document.getElementById('lblNew').textContent=t('newGame');
+  document.getElementById('tutoTitle').textContent=t('tutoTitle');
+  document.getElementById('tutoTap').textContent=t('tutoTap');
+  document.getElementById('tutoPair').textContent=t('tutoPair');
+  document.getElementById('tutoCombo').textContent=t('tutoCombo');
+  document.getElementById('tutoGo').textContent=t('tutoGo');
+  document.getElementById('tutoSkip').textContent=t('tutoSkip');
+  renderWalletStatus(); renderStatusBar(); renderModeLocks(); renderModeBests(); updateHintBtn();
+  if(G){ updateBadge(); updateHUD(); }
+}
+
+/* ---------- Modal / toast ---------- */
+function showLockModal(kind){
+  const m=document.getElementById('modal');
+  m.innerHTML=`<img src="assets/triste.webp" alt="">
+    <h2 class="locked">🔒 ${t('lockedTitle')}</h2>
+    <p>${kind==='hint'?t('lockedHint'):t('lockedMode')}</p>
+    <button class="mbtn btn-wallet" onclick="goConnectWallet()">${t('btnConnect')}</button>
+    <button class="mbtn btn-purple" onclick="closeModal()">${t('btnClose')}</button>`;
+  document.getElementById('overlay').classList.add('show');
+}
+function closeModal(){ document.getElementById('overlay').classList.remove('show'); }
+function toast(msg){
+  const el=document.getElementById('toast'); el.innerHTML=msg; el.classList.add('show');
+  clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+/* ============================================================
+   GAME
+   ============================================================ */
+const board = document.getElementById('board');
+let G = null;
+let timerId = null;
+let gameGen = 0;   // bumped every deal, so timers from an abandoned game do nothing
+function stale(gen){ return !G || G.gen !== gen; }
+
+const SCORE_MATCH = 100;      // per pair
+const SCORE_COMBO = 20;       // per chained pair, capped
+const COMBO_CAP   = 5;
+const SCORE_MISS  = 8;        // per failed attempt
+const FLIP_BACK_MS = 850;
+
+function startGame(mode){
+  const cfg = MODES[mode];
+  if(!cfg) return;
+  if(mode==='expert' && !isHolder){ showLockModal('mode'); return; }
+
+  const picked = pickCards(cfg.pairs);
+  const cards = [];
+  picked.forEach((c,i)=>{ cards.push({pair:i, ...c}, {pair:i, ...c}); });
+  shuffle(cards);
+  cards.forEach((c,i)=>{ c.id = i; });   // id === index in G.cards, set after the shuffle
+
+  stopTimer();
+  const gen = ++gameGen;
+  G = {
+    gen, mode, cols:cfg.cols, pairs:cfg.pairs, cards,
+    flipped:[], matched:0, moves:0, score:0, combo:0, bestCombo:0, misses:0,
+    hints:cfg.hints, locked:true, startTime:null, elapsed:0
+  };
+
+  show('screenGame');
+  updateBadge();
+  render();
+  updateHUD();
+  updateHintBtn();
+  preloadFaces(picked).then(()=>{
+    if(stale(gen)) return;
+    G.locked = false;
+    board.classList.remove('dealing');
+    maybeShowTutorial();
+  });
+}
+function newDeal(){ if(G) startGame(G.mode); }
+function quitGame(){ stopTimer(); G=null; show('screenModes'); }
+
+function preloadFaces(picked){
+  board.classList.add('dealing');
+  const loads = picked.map(c=>new Promise(res=>{
+    const im = new Image();
+    im.onload = im.onerror = ()=>res();
+    im.src = artSrc(c.rank, c.suit.key);
+  }));
+  // never block the player for more than 2.5s on a slow connection
+  return Promise.race([Promise.all(loads), new Promise(res=>setTimeout(res,2500))]);
+}
+
+function updateBadge(){
+  document.getElementById('gameBadge').textContent =
+    `${t(MODES[G.mode].label)} · ${t('pairsSub')(G.pairs)}`;
+}
+
+/* ---------- Timer ---------- */
+function startTimer(){
+  if(G && G.startTime===null){
+    G.startTime=Date.now();
+    timerId=setInterval(()=>{ if(G){ G.elapsed=Date.now()-G.startTime; updateHUD(); } },500);
+  }
+}
+function stopTimer(){ if(timerId){ clearInterval(timerId); timerId=null; } }
+
+/* ---------- Render ---------- */
+function render(){
+  board.innerHTML = G.cards.map(c=>`
+    <div class="tile" data-id="${c.id}">
+      <div class="tile-inner">
+        <div class="tile-back"></div>
+        <div class="tile-face ${c.suit.color}">
+          <img src="${artSrc(c.rank,c.suit.key)}" alt="" decoding="async">
+          <div class="badge"><span class="r">${rankLabel(c.rank)}</span><span class="s">${c.suit.sym}</span></div>
+        </div>
+      </div>
+    </div>`).join('');
+  layout();
+}
+
+/* Pick the column count that makes the cards as large as possible in the space
+   we actually have — so the grid reflows on rotation instead of overflowing. */
+function fitGrid(n, availW, availH){
+  let best=null;
+  for(let cols=2; cols<=n; cols++){
+    const rows=Math.ceil(n/cols);
+    const gap = cols>=6 ? 4 : (cols>=5 ? 5 : 7);
+    let cw = Math.floor((availW - gap*(cols-1))/cols);
+    const maxH = Math.floor((availH - gap*(rows-1))/rows);
+    if(cw*1.4 > maxH) cw = Math.floor(maxH/1.4);
+    if(cw < 22) continue;
+    cw = Math.min(cw, 118);
+    // slight preference for a grid with no ragged last row
+    const score = cw * (cols*rows===n ? 1.06 : 1);
+    if(!best || score > best.score) best={cols, gap, cw, score};
+  }
+  return best;
+}
+
+function layout(){
+  if(!G) return;
+  const wrap=document.getElementById('boardWrap');
+  const availW = wrap.clientWidth  - 4;
+  const availH = wrap.clientHeight - 4;
+  if(availW<=0 || availH<=0){ requestAnimationFrame(layout); return; }
+  const fit = fitGrid(G.cards.length, availW, availH)
+           || {cols:G.cols, gap:4, cw:22};   // last resort on a very small screen
+  G.cols = fit.cols;
+  board.style.setProperty('--cols', fit.cols);
+  board.style.setProperty('--cw', fit.cw+'px');
+  board.style.setProperty('--ch', Math.round(fit.cw*1.4)+'px');
+  board.style.setProperty('--gap', fit.gap+'px');
+}
+window.addEventListener('resize', layout);
+window.addEventListener('orientationchange', ()=>setTimeout(layout,120));
+
+function updateHUD(){
+  document.getElementById('gHud').innerHTML=`
+    <div class="chip time"><span class="lab">${t('timeLbl')}</span><span class="num">${fmtTime(G.elapsed)}</span></div>
+    <div class="chip pairs"><span class="lab">${t('pairsLbl')}</span><span class="num">${G.matched}/${G.pairs}</span></div>
+    <div class="chip score"><span class="lab">${t('scoreLbl')}</span><span class="num">${G.score}</span></div>
+    <div class="chip moves"><span class="lab">${t('movesLbl')}</span><span class="num">${G.moves}</span></div>`;
+}
+
+function updateHintBtn(){
+  const btn=document.getElementById('hintBtn');
+  if(!btn) return;
+  if(!isHolder){
+    btn.classList.add('locked');
+    btn.innerHTML=`${lockSvg(false)}<span>${t('hint')}</span>`;
+  } else {
+    btn.classList.remove('locked');
+    btn.innerHTML=`💡 <span>${t('hintsLeft')} ${G?G.hints:MODES.easy.hints}</span>`;
+  }
+}
+
+/* ---------- Interaction ---------- */
+function tileEl(id){ return board.querySelector(`.tile[data-id="${id}"]`); }
+
+board.addEventListener('click', e=>{
+  const el = e.target.closest('.tile');
+  if(el) flip(+el.dataset.id);
+});
+
+function flip(id){
+  if(!G || G.locked) return;
+  const card = G.cards[id];
+  if(!card || card.done) return;
+  if(G.flipped.includes(id)) return;
+  if(G.flipped.length >= 2) return;
+
+  startTimer();
+  tileEl(id).classList.add('up');
+  G.flipped.push(id);
+  if(G.flipped.length === 2) resolvePair();
+}
+
+function resolvePair(){
+  const [a,b] = G.flipped;
+  G.moves++;
+  G.locked = true;
+
+  if(G.cards[a].pair === G.cards[b].pair){
+    const bonus = SCORE_COMBO * Math.min(G.combo, COMBO_CAP);
+    G.score += SCORE_MATCH + bonus;
+    G.combo++;
+    G.bestCombo = Math.max(G.bestCombo, G.combo);
+    G.matched++;
+    G.cards[a].done = G.cards[b].done = true;
+    [a,b].forEach(i=>tileEl(i).classList.add('matched'));
+    if(G.combo >= 2) comboPop(tileEl(b), t('comboLbl')(G.combo));
+    G.flipped = [];
+    updateHUD();
+    if(G.matched === G.pairs){ onWin(); return; }
+    G.locked = false;
+  } else {
+    G.combo = 0;
+    G.misses++;
+    G.score = Math.max(0, G.score - SCORE_MISS);
+    [a,b].forEach(i=>tileEl(i).classList.add('wrong'));
+    updateHUD();
+    const gen = G.gen;
+    setTimeout(()=>{
+      if(stale(gen)) return;
+      [a,b].forEach(i=>{
+        const el=tileEl(i);
+        if(el){ el.classList.remove('up','wrong'); }
+      });
+      G.flipped = [];
+      G.locked = false;
+    }, FLIP_BACK_MS);
+  }
+}
+
+function comboPop(el, text){
+  if(!el) return;
+  const r = el.getBoundingClientRect();
+  const d = document.createElement('div');
+  d.className='combo-pop';
+  d.textContent=text;
+  d.style.left = (r.left + r.width/2)+'px';
+  d.style.top  = (r.top - 6)+'px';
+  document.body.appendChild(d);
+  setTimeout(()=>d.remove(), 1000);
+}
+
+/* ---------- Hint ---------- */
+function useHint(){
+  if(!isHolder){ showLockModal('hint'); return; }
+  if(!G || G.locked) return;
+  if(G.hints <= 0){ toast(t('noHints')); return; }
+
+  let targets;
+  if(G.flipped.length === 1){
+    // reveal the partner of the card already turned over
+    const open = G.cards[G.flipped[0]];
+    const mate = G.cards.find(c=>c.pair===open.pair && c.id!==open.id && !c.done);
+    if(!mate) return;
+    targets = [mate.id];
+  } else {
+    const hidden = G.cards.filter(c=>!c.done);
+    if(!hidden.length) return;
+    const pick = hidden[(Math.random()*hidden.length)|0];
+    targets = G.cards.filter(c=>c.pair===pick.pair && !c.done).map(c=>c.id);
+  }
+
+  G.hints--;
+  updateHintBtn();
+  startTimer();
+  G.locked = true;
+  targets.forEach(i=>{ const el=tileEl(i); if(el) el.classList.add('up','peek'); });
+  const gen = G.gen;
+  setTimeout(()=>{
+    if(stale(gen)) return;
+    targets.forEach(i=>{
+      const el=tileEl(i);
+      if(el && !G.cards[i].done && !G.flipped.includes(i)) el.classList.remove('up');
+      if(el) el.classList.remove('peek');
+    });
+    G.locked = false;
+  }, 1400);
+}
+
+/* ---------- Tutorial ---------- */
+function maybeShowTutorial(){
+  if(localStorage.getItem('cm_tuto_seen')) return;
+  document.getElementById('tutoOverlay').classList.add('show');
+}
+function dismissTutorial(){
+  localStorage.setItem('cm_tuto_seen','1');
+  document.getElementById('tutoOverlay').classList.remove('show');
+}
+
+/* ---------- Win ---------- */
+function onWin(){
+  stopTimer();
+  if(G.startTime!==null) G.elapsed = Date.now()-G.startTime;
+
+  // end-of-game bonuses
+  const secs = Math.floor(G.elapsed/1000);
+  G.timeBonus = Math.max(0, G.pairs*10 - secs) * 10;
+  G.hintBonus = G.hints * 40;
+  G.perfect   = (G.misses === 0);
+  G.score += G.timeBonus + G.hintBonus + (G.perfect ? G.pairs*25 : 0);
+
+  const bs = getBest(G.mode,'score'), bt = getBest(G.mode,'time');
+  G.record = (bs===null || G.score>bs) || (bt===null || G.elapsed<bt);
+  if(bs===null || G.score>bs) setBest(G.mode,'score',G.score);
+  if(bt===null || G.elapsed<bt) setBest(G.mode,'time',G.elapsed);
+
+  updateHUD();
+  const gen = G.gen;
+  setTimeout(()=>{ if(!stale(gen)) showWin(); }, 620);
+}
+
+/* ---------- Fireworks ---------- */
+const fwCanvas=document.getElementById('fw');
+const fwCtx=fwCanvas.getContext('2d');
+let fwParticles=[], fwRunning=false, fwSpawnTimer=null, fwRaf=null;
+const FW_COLORS=['#FFD700','#c084fc','#0ea5e9','#a3e635','#ff5db1','#ff9a3d','#ffffff','#ff4d4d','#59f7c9'];
+function fwResize(){ fwCanvas.width=window.innerWidth; fwCanvas.height=window.innerHeight; }
+function fwBurst(x,y){
+  const n=34+((Math.random()*36)|0);
+  const col=FW_COLORS[(Math.random()*FW_COLORS.length)|0];
+  const two=Math.random()<0.5?FW_COLORS[(Math.random()*FW_COLORS.length)|0]:col;
+  const spd=2.4+Math.random()*3.2;
+  for(let i=0;i<n;i++){
+    const a=(i/n)*6.283+Math.random()*0.2;
+    const v=spd*(0.5+Math.random()*0.9);
+    fwParticles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,
+      life:1, decay:0.008+Math.random()*0.012, col:Math.random()<0.5?col:two, size:1.6+Math.random()*2.2});
+  }
+}
+function fwLoop(){
+  if(!fwRunning)return;
+  fwCtx.globalCompositeOperation='source-over';
+  fwCtx.fillStyle='rgba(10,4,24,0.22)';
+  fwCtx.fillRect(0,0,fwCanvas.width,fwCanvas.height);
+  fwCtx.globalCompositeOperation='lighter';
+  for(let i=fwParticles.length-1;i>=0;i--){
+    const p=fwParticles[i];
+    p.vy+=0.045; p.vx*=0.99; p.vy*=0.99;
+    p.x+=p.vx; p.y+=p.vy; p.life-=p.decay;
+    if(p.life<=0){ fwParticles.splice(i,1); continue; }
+    fwCtx.globalAlpha=Math.max(0,p.life);
+    fwCtx.fillStyle=p.col;
+    fwCtx.beginPath(); fwCtx.arc(p.x,p.y,p.size*p.life,0,6.283); fwCtx.fill();
+  }
+  fwCtx.globalAlpha=1;
+  fwRaf=requestAnimationFrame(fwLoop);
+}
+function fwStart(){
+  fwResize(); fwParticles=[]; fwRunning=true;
+  fwCtx.clearRect(0,0,fwCanvas.width,fwCanvas.height);
+  fwLoop();
+  const spawn=()=>{
+    if(!fwRunning)return;
+    const k=1+((Math.random()*2)|0);
+    for(let j=0;j<k;j++){
+      fwBurst(fwCanvas.width*(0.08+Math.random()*0.84), fwCanvas.height*(0.08+Math.random()*0.62));
+    }
+    fwSpawnTimer=setTimeout(spawn, 240+Math.random()*260);
+  };
+  for(let j=0;j<7;j++) fwBurst(fwCanvas.width*(0.1+Math.random()*0.8), fwCanvas.height*(0.1+Math.random()*0.6));
+  spawn();
+}
+function fwStop(){ fwRunning=false; if(fwSpawnTimer)clearTimeout(fwSpawnTimer); if(fwRaf)cancelAnimationFrame(fwRaf); fwParticles=[]; fwCtx.clearRect(0,0,fwCanvas.width,fwCanvas.height); }
+window.addEventListener('resize',()=>{ if(fwRunning)fwResize(); });
+
+/* ---------- Bouncing card cascade (cards fly off the board) ---------- */
+const cascadeCanvas=document.getElementById('cascade');
+const ccx=cascadeCanvas.getContext('2d');
+let ccCards=[], ccQueue=[], ccRunning=false, ccRaf=null, ccReleaseIdx=0, ccLastRelease=0;
+let ccCardW=60, ccCardH=84;
+const ccImgCache={};
+function getCardImg(card){
+  const src=artSrc(card.rank,card.suit.key);
+  if(!ccImgCache[src]){ const im=new Image(); im.src=src; ccImgCache[src]=im; }
+  return ccImgCache[src];
+}
+function cascadeResize(){ cascadeCanvas.width=window.innerWidth; cascadeCanvas.height=window.innerHeight; }
+function buildCascadeQueue(){
+  const queue=[];
+  for(const card of G.cards){
+    const el=tileEl(card.id);
+    let sx=window.innerWidth*0.5-30, sy=window.innerHeight*0.35;
+    if(el){
+      const r=el.getBoundingClientRect();
+      sx=r.left; sy=r.top;
+      // cap it: easy-mode tiles are huge and would paint the screen white instantly
+      ccCardW=Math.min(78, Math.max(44, Math.round(r.width)));
+      ccCardH=Math.round(ccCardW*1.4);
+    }
+    queue.push({img:getCardImg(card), sx, sy});
+  }
+  return shuffle(queue);
+}
+function launchCascadeCard(item){
+  const dir=Math.random()<0.5?-1:1;
+  ccCards.push({
+    img:item.img, x:item.sx, y:item.sy,
+    vx:dir*(2.2+Math.random()*4.6),
+    vy:-(3+Math.random()*5.5),
+    g:0.34+Math.random()*0.12,
+    bounce:0.74+Math.random()*0.12,
+    done:false
+  });
+}
+function cascadeLoop(now){
+  if(!ccRunning)return;
+  const W=cascadeCanvas.width, H=cascadeCanvas.height;
+  if(ccReleaseIdx<ccQueue.length && now-ccLastRelease>85){
+    launchCascadeCard(ccQueue[ccReleaseIdx++]);
+    ccLastRelease=now;
+  }
+  for(const c of ccCards){
+    if(c.done)continue;
+    c.vy+=c.g; c.x+=c.vx; c.y+=c.vy;
+    if(c.y+ccCardH>=H){ c.y=H-ccCardH; c.vy=-Math.abs(c.vy)*c.bounce; if(Math.abs(c.vy)<2){ c.vy*=0.5; } }
+    if(c.x<-ccCardW*1.6 || c.x>W+ccCardW*1.6){ c.done=true; continue; }
+    if(c.img.complete && c.img.naturalWidth){
+      ccx.drawImage(c.img, c.x, c.y, ccCardW, ccCardH);
+    } else {
+      ccx.fillStyle='#fdf6e3'; ccx.fillRect(c.x, c.y, ccCardW, ccCardH);
+    }
+  }
+  ccRaf=requestAnimationFrame(cascadeLoop);
+}
+function cascadeStart(){
+  cascadeResize();
+  ccx.clearRect(0,0,cascadeCanvas.width,cascadeCanvas.height);
+  ccCards=[]; ccQueue=buildCascadeQueue(); ccReleaseIdx=0; ccLastRelease=0; ccRunning=true;
+  ccRaf=requestAnimationFrame(cascadeLoop);
+}
+function cascadeStop(){ ccRunning=false; if(ccRaf){cancelAnimationFrame(ccRaf); ccRaf=null;} }
+function cascadeClear(){ cascadeStop(); ccCards=[]; ccQueue=[]; ccx.clearRect(0,0,cascadeCanvas.width,cascadeCanvas.height); }
+
+/* ---------- Win sequence: cascade + fireworks -> Bravo box ---------- */
+const WIN_CASCADE_MS=9000;
+let winTimer=null, winSkipHandler=null, winSkipArm=null;
+function showWin(){
+  const overlay=document.getElementById('winOverlay');
+  const content=document.getElementById('winContent');
+  const skip=document.getElementById('winSkip');
+  content.classList.add('hidden'); content.innerHTML='';
+  overlay.classList.add('show');
+  cascadeStart();
+  fwStart();
+  skip.textContent=t('tapContinue'); skip.classList.add('hidden');
+  winSkipHandler=()=>showBravo();
+  winSkipArm=setTimeout(()=>{
+    if(!ccRunning && !winTimer)return;
+    skip.classList.remove('hidden');
+    overlay.addEventListener('click', winSkipHandler, {once:true});
+  },1500);
+  winTimer=setTimeout(showBravo, WIN_CASCADE_MS);
+}
+function showBravo(){
+  if(winTimer){ clearTimeout(winTimer); winTimer=null; }
+  if(winSkipArm){ clearTimeout(winSkipArm); winSkipArm=null; }
+  const overlay=document.getElementById('winOverlay');
+  if(winSkipHandler){ overlay.removeEventListener('click', winSkipHandler); winSkipHandler=null; }
+  cascadeStop();
+  document.getElementById('winSkip').classList.add('hidden');
+  const content=document.getElementById('winContent');
+  const mode=G.mode;
+  content.innerHTML=`
+    <div class="bravo-float">
+      <div class="win-title">${t('bravo')}</div>
+      ${G.record?`<div class="win-record">${t('newRecord')}</div>`:''}
+      ${G.perfect?`<div class="win-record">${t('perfect')}</div>`:''}
+      <div class="win-stats">
+        <div class="ws s"><div class="l">${t('scoreLbl')}</div><div class="v">${G.score}</div></div>
+        <div class="ws t"><div class="l">${t('timeLbl')}</div><div class="v">${fmtTime(G.elapsed)}</div></div>
+        <div class="ws r"><div class="l">${t('movesLbl')}</div><div class="v">${G.moves}</div></div>
+      </div>
+      <div class="win-btns">
+        <button class="mbtn btn-comp-green" onclick="hideWin();startGame('${mode}')">${t('replay')}</button>
+        <button class="mbtn btn-purple" onclick="hideWin();show('screenMenu')">${t('toMenu')}</button>
+      </div>
+    </div>`;
+  content.classList.remove('hidden');
+}
+function hideWin(){
+  if(winTimer){ clearTimeout(winTimer); winTimer=null; }
+  if(winSkipArm){ clearTimeout(winSkipArm); winSkipArm=null; }
+  const overlay=document.getElementById('winOverlay');
+  if(winSkipHandler){ overlay.removeEventListener('click', winSkipHandler); winSkipHandler=null; }
+  fwStop(); cascadeClear();
+  document.getElementById('winSkip').classList.add('hidden');
+  document.getElementById('winContent').classList.add('hidden');
+  overlay.classList.remove('show');
+}
+
+/* ---------- Dev helpers (harmless) ---------- */
+window.__dev={
+  holder:(v=true)=>{isHolder=v;localStorage.setItem('flc_holder',JSON.stringify(v));renderWalletStatus();renderStatusBar();renderModeLocks();updateHintBtn();},
+  win:()=>{ if(!G)return; G.cards.forEach(c=>{c.done=true; const el=tileEl(c.id); if(el)el.classList.add('up','matched');}); G.matched=G.pairs; G.elapsed=45000; onWin(); },
+  tuto:()=>{ localStorage.removeItem('cm_tuto_seen'); }
+};
+
+/* ---------- Init ---------- */
+function init(){
+  if(tg){try{tg.ready();tg.expand();}catch(e){}}
+  setLang(lang);
+  renderWalletStatus(); renderStatusBar(); renderModeLocks(); renderModeBests(); updateHintBtn();
+  detectHolder();
+}
+init();
+</script>
+</body>
+</html>
