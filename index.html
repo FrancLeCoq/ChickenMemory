@@ -285,8 +285,15 @@ body.playing #screenGame.card{
 .win-skip{position:absolute; z-index:3; bottom:calc(24px + env(safe-area-inset-bottom)); left:50%;
   transform:translateX(-50%); color:#fff; font-family:'Fredoka One',cursive; font-size:13px;
   background:rgba(0,0,0,0.42); padding:8px 18px; border-radius:999px; border:1px solid rgba(255,215,0,0.45);
-  box-shadow:0 4px 18px rgba(0,0,0,0.4); animation:skippulse 1.4s ease-in-out infinite; pointer-events:none}
+  box-shadow:0 4px 18px rgba(0,0,0,0.4); animation:skippulse 1s ease-in-out infinite; pointer-events:none;
+  display:flex; align-items:center; gap:9px}
 @keyframes skippulse{0%,100%{opacity:.55}50%{opacity:1}}
+.win-skip .cd{
+  font-family:'Bangers',cursive; font-size:19px; letter-spacing:1px; color:var(--gold);
+  min-width:26px; height:26px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
+  background:rgba(255,215,0,0.14); border:1.5px solid rgba(255,215,0,0.55);
+  text-shadow:0 0 10px rgba(255,215,0,0.8); animation:cdtick 1s ease-out infinite}
+@keyframes cdtick{0%{transform:scale(1.35)}40%,100%{transform:scale(1)}}
 .win-content{position:absolute; inset:0; z-index:4; display:flex; flex-direction:column;
   align-items:center; justify-content:center; padding:14px 18px calc(18px + env(safe-area-inset-bottom));
   overflow-y:auto;}
@@ -521,7 +528,7 @@ const I18N = {
     btnConnect:'👛 Connecter le wallet', btnClose:'Fermer',
     scoreLbl:'SCORE', timeLbl:'TEMPS', movesLbl:'COUPS', pairsLbl:'PAIRES',
     dealing:'Distribution...',
-    bravo:'🎉 BRAVO ! 🎉', tapContinue:'Tape pour continuer',
+    bravo:'🎉 BRAVO ! 🎉', tapScore:'Tape pour voir le score',
     newRecord:'⭐ NOUVEAU RECORD ⭐',
     tutoTitle:'COMMENT JOUER', tutoTap:'Retourne deux cartes',
     tutoPair:'Deux cartes identiques = paire gagnée',
@@ -545,7 +552,7 @@ const I18N = {
     btnConnect:'👛 Connect wallet', btnClose:'Close',
     scoreLbl:'SCORE', timeLbl:'TIME', movesLbl:'MOVES', pairsLbl:'PAIRS',
     dealing:'Dealing...',
-    bravo:'🎉 BRAVO! 🎉', tapContinue:'Tap to continue',
+    bravo:'🎉 BRAVO! 🎉', tapScore:'Tap to see your score',
     newRecord:'⭐ NEW RECORD ⭐',
     tutoTitle:'HOW TO PLAY', tutoTap:'Flip two cards',
     tutoPair:'Two identical cards = pair won',
@@ -1159,9 +1166,10 @@ function cascadeStart(){
 function cascadeStop(){ ccRunning=false; if(ccRaf){cancelAnimationFrame(ccRaf); ccRaf=null;} }
 function cascadeClear(){ cascadeStop(); ccCards=[]; ccQueue=[]; ccx.clearRect(0,0,cascadeCanvas.width,cascadeCanvas.height); }
 
-/* ---------- Win sequence: cascade + fireworks -> Bravo box ---------- */
-const WIN_CASCADE_MS=9000;
-let winTimer=null, winSkipHandler=null, winSkipArm=null;
+/* ---------- Win sequence: cascade + fireworks -> 3s countdown -> Bravo box ---------- */
+const WIN_COUNTDOWN_S=3;
+const WIN_TAP_ARM_MS=600;   // ignore a tap still in flight from the winning move
+let winCountTimer=null, winSkipHandler=null, winSkipArm=null;
 function showWin(){
   const overlay=document.getElementById('winOverlay');
   const content=document.getElementById('winContent');
@@ -1170,17 +1178,23 @@ function showWin(){
   overlay.classList.add('show');
   cascadeStart();
   fwStart();
-  skip.textContent=t('tapContinue'); skip.classList.add('hidden');
+
+  let left=WIN_COUNTDOWN_S;
+  const paint=()=>{ skip.innerHTML=`${t('tapScore')} <b class="cd">${left}</b>`; };
+  paint(); skip.classList.remove('hidden');
+  winCountTimer=setInterval(()=>{
+    left--;
+    if(left<=0){ showBravo(); return; }
+    paint();
+  },1000);
+
   winSkipHandler=()=>showBravo();
   winSkipArm=setTimeout(()=>{
-    if(!ccRunning && !winTimer)return;
-    skip.classList.remove('hidden');
     overlay.addEventListener('click', winSkipHandler, {once:true});
-  },1500);
-  winTimer=setTimeout(showBravo, WIN_CASCADE_MS);
+  }, WIN_TAP_ARM_MS);
 }
 function showBravo(){
-  if(winTimer){ clearTimeout(winTimer); winTimer=null; }
+  if(winCountTimer){ clearInterval(winCountTimer); winCountTimer=null; }
   if(winSkipArm){ clearTimeout(winSkipArm); winSkipArm=null; }
   const overlay=document.getElementById('winOverlay');
   if(winSkipHandler){ overlay.removeEventListener('click', winSkipHandler); winSkipHandler=null; }
@@ -1206,7 +1220,7 @@ function showBravo(){
   content.classList.remove('hidden');
 }
 function hideWin(){
-  if(winTimer){ clearTimeout(winTimer); winTimer=null; }
+  if(winCountTimer){ clearInterval(winCountTimer); winCountTimer=null; }
   if(winSkipArm){ clearTimeout(winSkipArm); winSkipArm=null; }
   const overlay=document.getElementById('winOverlay');
   if(winSkipHandler){ overlay.removeEventListener('click', winSkipHandler); winSkipHandler=null; }
