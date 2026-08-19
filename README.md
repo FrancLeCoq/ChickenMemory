@@ -36,6 +36,12 @@ Scoring: **+100** per pair, plus a **combo bonus** (+20 per pair chained without
 capped at x5), **−8** per failed attempt. On a win you also collect a **speed bonus**, a
 bonus for every unused hint, and a **flawless** bonus if you never missed.
 
+A pair a **hint** gave away scores **nothing** — no base points, no combo bonus — so a hint
+can never be worth more than finding the pair yourself. The flag is set the moment the hint
+reveals the pair and stays on it, so matching it later doesn't dodge the rule. It does not
+*break* your combo either: the chain carries over untouched. Hinted pairs are marked with a
+💡 and a silver frame instead of the gold one, and the win screen counts them.
+
 ## Hints (Indices)
 
 Three hints per game, **reserved for holders / ⭐** — a non-holder sees an orange padlock on
