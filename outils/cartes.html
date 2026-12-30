@@ -1,0 +1,69 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Atelier des cartes — Chicken Memory</title>
+<!-- Outil de fabrication, jamais chargé par le jeu. Il compose les 52 faces et les 3 dos à partir de :
+     decors.js (les affiches), figures/ (rois, dames, valets) et ../js/francis.js (le coq, posé).
+     Lancer : node outils/fabrique.js  (demande Playwright et un serveur local, voir ce fichier). -->
+<link href="https://fonts.googleapis.com/css2?family=Limelight&display=block" rel="stylesheet">
+<base href="../"><body style="margin:0;background:#333"><div id="h" style="position:absolute;left:-9999px;width:356px;height:300px;--fh:300px"></div>
+<script>window.__francisKeep=1</script><script src="js/francis.js"></script><script src="outils/decors.js"></script>
+<script>
+const K=2, FS=.21*K;                       // échelle de travail, taille de Francis sur la carte
+const POSE={a:['calm','crow',.5],2:['calm','greet',.3],3:['happy',null,0,{T:1.1}],4:['calm','oops',.15],5:['calm','shrug',.24],6:['curious',null,0,{T:1.4}],7:['party',null,0,{T:.62}],8:['calm','joy',.4],9:['calm','magic',.62],10:['excited',null,0,{T:1.28}]};
+const RED={hearts:1,diamonds:1};
+function rr(c,x,y,w,h,r){ c.beginPath(); c.roundRect(x,y,w,h,r); }
+function gold(c,x0,y0,x1,y1){ return G(c,x0,y0,x1,y1,['#fff3b0','#e9b93a','#a86a12','#ffe58a','#c98a1e','#fff0a8','#b87a18']); }
+const grain=(()=>{ const c=document.createElement('canvas'); c.width=c.height=180; const x=c.getContext('2d'), d=x.createImageData(180,180), r=rnd(99); for(let i=0;i<d.data.length;i+=4){ const v=r()<.5?0:255; d.data[i]=d.data[i+1]=d.data[i+2]=v; d.data[i+3]=r()*20; } x.putImageData(d,0,0); return c; })();
+function francisShot(rank,suit){
+  const cv=Francis.canvas(), v=Francis.VIEW; cv.width=Math.round(v.w*FS); cv.height=Math.round(v.h*FS);
+  const [m,a,u,ex]=POSE[rank]; Francis.snapshot(m,a,u,{T:(ex&&ex.T)||1.25,disc:{eyes:'suit:'+suit,wink:0},pose:{lid:0,lidLow:0,x:0}}); return cv;
+}
+const img=s=>new Promise((r,j)=>{const i=new Image(); i.onload=()=>r(i); i.onerror=j; i.src=s;});
+async function card(rank,suit){
+  const n=!RED[suit], o=document.createElement('canvas'); o.width=W*K; o.height=H*K; const c=o.getContext('2d'); c.scale(K,K);
+  rr(c,0,0,W,H,30); c.clip(); c.fillStyle=G(c,0,0,W,H,['#fffdf5','#f7ecd2','#e9d6ac']); c.fillRect(0,0,W,H);
+  c.save(); rr(c,12,12,W-24,H-24,21); c.clip(); c.save(); SCENES[rank](c,n); c.restore();
+  const court='jqk'.includes(rank);
+  if(court){
+    const f=await img(`outils/figures/${rank}-${suit}.webp`), s=.985; c.shadowColor='rgba(20,0,30,.55)'; c.shadowBlur=22*K; c.shadowOffsetY=6*K; const w=360*s,h=504*s, dx={k:6,q:-4,j:4}[rank]; c.drawImage(f,(W-w)/2+dx,(H-h)/2,w,h);
+  } else {
+    const cv=francisShot(rank,suit), v=Francis.VIEW, s=FS/K, fx=184, fy=472; c.fillStyle='rgba(20,4,40,.4)'; c.beginPath(); c.ellipse(fx+4,fy-1,75,10,0,0,7); c.fill();
+    c.shadowColor=n?'rgba(255,220,150,.35)':'rgba(255,255,255,.75)'; c.shadowBlur=13*K; c.drawImage(cv,fx-(Francis.FOOT.x-v.x)*s,fy-(Francis.FOOT.y-v.y)*s,v.w*s,v.h*s);
+  }
+  c.shadowColor='transparent'; c.fillStyle=RG(c,W/2,H*.46,150,370,['rgba(0,0,0,0)',n?'rgba(4,0,30,.55)':'rgba(70,10,30,.36)']); c.fillRect(0,0,W,H);
+  c.globalCompositeOperation='overlay'; c.fillStyle=c.createPattern(grain,'repeat'); c.fillRect(0,0,W,H); c.globalCompositeOperation='source-over'; c.restore();
+  /* filets dorés */
+  c.lineWidth=4; c.strokeStyle=gold(c,0,0,W,H); rr(c,13,13,W-26,H-26,20); c.stroke(); c.lineWidth=1.2; c.strokeStyle='rgba(120,70,10,.5)'; rr(c,16,16,W-32,H-32,17.5); c.stroke(); rr(c,1,1,W-2,H-2,29); c.stroke();
+  /* l'index : grand, lisible sur une tuile de 50 px */
+  const label=rank.toUpperCase(), col=RED[suit]?'#cf1530':'#17122b', tw=rank==='10'?112:92, th=142;
+  c.save(); c.beginPath(); c.moveTo(10,10); c.lineTo(tw+10,10); c.lineTo(tw+10,th-22); c.quadraticCurveTo(tw+8,th+8,tw-24,th+10); c.lineTo(10,th+10); c.closePath(); c.shadowColor='rgba(30,0,40,.5)'; c.shadowBlur=9*K; c.shadowOffsetY=3*K; c.fillStyle=G(c,0,0,tw,th,['#fffef8','#f8eed6']); c.fill(); c.shadowColor='transparent'; c.lineWidth=4; c.strokeStyle=gold(c,0,0,tw,th); c.beginPath(); c.moveTo(tw+10,12); c.lineTo(tw+10,th-22); c.quadraticCurveTo(tw+8,th+8,tw-24,th+10); c.lineTo(12,th+10); c.stroke(); c.restore();
+  c.fillStyle=col; c.textAlign='center'; c.textBaseline='alphabetic'; c.font=`${rank==='10'?82:92}px Limelight`; if(rank==='10'){ c.save(); c.translate(tw/2+7,89); c.scale(.84,1); c.fillText('10',0,0); c.restore(); } else c.fillText(label,tw/2+8,90);
+  c.fillStyle=col; Francis.drawPip(c,suit,tw/2+8,121,20);
+  return out(o);
+}
+const THEMES={violet:['#9a5cff','#5a22c4','#260a63'],emeraude:['#2fc9a6','#0c7a6c','#033a3c'],pourpre:['#ff5a6e','#b0142f','#4d0415']};
+async function back(theme){
+  const [a,b,d]=THEMES[theme], o=document.createElement('canvas'); o.width=W*K; o.height=H*K; const c=o.getContext('2d'); c.scale(K,K); rr(c,0,0,W,H,30); c.clip();
+  c.fillStyle=gold(c,0,0,W,H); c.fillRect(0,0,W,H); c.save(); rr(c,8,8,W-16,H-16,24); c.clip(); c.fillStyle=RG(c,W/2,H/2,20,330,[a,b,d]); c.fillRect(0,0,W,H);
+  /* rayons gravés */
+  for(let i=0;i<72;i++){ const t=i*Math.PI/36; c.strokeStyle=i%2?'rgba(255,220,130,.2)':'rgba(255,255,255,.09)'; c.lineWidth=i%2?1.6:4; c.beginPath(); c.moveTo(W/2+Math.cos(t)*110,H/2+Math.sin(t)*110); c.lineTo(W/2+Math.cos(t)*380,H/2+Math.sin(t)*380); c.stroke(); }
+  c.fillStyle=RG(c,W/2,H/2,120,330,['rgba(0,0,0,0)','rgba(0,0,20,.5)']); c.fillRect(0,0,W,H);
+  /* éventails art déco dans les angles */
+  for(const [x,y] of [[24,24],[W-24,24],[24,H-24],[W-24,H-24]]){ for(let r=104;r>14;r-=15){ c.beginPath(); c.moveTo(x,y); const s=x<W/2?(y<H/2?0:-Math.PI/2):(y<H/2?Math.PI/2:Math.PI); c.arc(x,y,r,s,s+Math.PI/2); c.closePath(); c.fillStyle=((r/15|0)%2)?d:b; c.fill(); c.strokeStyle=gold(c,x-r,y-r,x+r,y+r); c.lineWidth=2.4; c.stroke(); } }
+  c.restore(); c.strokeStyle=gold(c,W,0,0,H); c.lineWidth=2.6; rr(c,21,21,W-42,H-42,15); c.stroke();
+  /* éventails haut et bas, puis le médaillon */
+  for(const s of [-1,1]){ c.save(); c.translate(W/2,H/2+s*132); c.scale(1,s); for(let i=-4;i<=4;i++){ c.save(); c.rotate(i*.2); c.beginPath(); c.moveTo(0,0); c.quadraticCurveTo(13,54-Math.abs(i)*5,0,84-Math.abs(i)*9); c.quadraticCurveTo(-13,54-Math.abs(i)*5,0,0); c.fillStyle=gold(c,-10,0,10,80); c.fill(); c.strokeStyle=d; c.lineWidth=1.4; c.stroke(); c.restore(); } c.restore(); }
+  const R=124; c.save(); c.shadowColor='rgba(0,0,20,.65)'; c.shadowBlur=18*K; c.shadowOffsetY=5*K; disc(c,W/2,H/2,R,gold(c,W/2-R,H/2-R,W/2+R,H/2+R)); c.restore(); disc(c,W/2,H/2,R-9,d); disc(c,W/2,H/2,R-13,gold(c,W/2+R,H/2-R,W/2-R,H/2+R)); disc(c,W/2,H/2,R-16,RG(c,W/2-20,H/2-30,10,130,[a,b,d]));
+  for(let i=0;i<40;i++){ const t=i*Math.PI/20; disc(c,W/2+Math.cos(t)*(R-4.5),H/2+Math.sin(t)*(R-4.5),2,'#7d4c08'); }
+  /* le profil de Francis, frappé dans l'or comme une pièce */
+  const cv=Francis.canvas(), v=Francis.VIEW, s=.272*K; cv.width=Math.round(v.w*s); cv.height=Math.round(v.h*s); Francis.snapshot('calm',null,0,{T:.1,pose:{lid:.18,ey:0,ex:.1,x:0},disc:{beak:'smile'}});
+  const t=document.createElement('canvas'); t.width=cv.width; t.height=cv.height; const x=t.getContext('2d'); x.drawImage(cv,0,0); const im=x.getImageData(0,0,t.width,t.height), q=im.data, st=[[70,34,4],[150,88,14],[222,156,40],[255,214,96],[255,247,196]];
+  for(let i=0;i<q.length;i+=4){ if(!q[i+3]) continue; let l=(q[i]*.42+q[i+1]*.42+q[i+2]*.3)/255; l=Math.min(.999,Math.pow(Math.max(0,l*1.5+.06),.8))*4; const k=l|0,f=l-k; for(let j=0;j<3;j++) q[i+j]=st[k][j]*(1-f)+st[Math.min(4,k+1)][j]*f; } x.putImageData(im,0,0);
+  c.save(); c.beginPath(); c.arc(W/2,H/2,R-17,0,7); c.clip(); c.shadowColor='rgba(0,0,0,.6)'; c.shadowBlur=10*K; const z=s/K; c.drawImage(t,W/2-(745-v.x)*z,H/2+8-(500-v.y)*z,v.w*z,v.h*z); c.restore();
+  c.globalCompositeOperation='overlay'; c.fillStyle=c.createPattern(grain,'repeat'); c.fillRect(0,0,W,H); c.globalCompositeOperation='source-over';
+  return out(o);
+}
+/* Francis en image fixe : icône, message « réservé aux holders », et relève si WebGL manque */
+function portrait(mood,pose){ const cv=Francis.canvas(), v=Francis.VIEW, s=.42; cv.width=Math.round(v.w*s); cv.height=Math.round(v.h*s); Francis.snapshot(mood,null,0,{T:.4,pose:Object.assign({x:0},pose)});
+  const o=document.createElement('canvas'); o.width=Math.round(1080*s); o.height=Math.round(1380*s); o.getContext('2d').drawImage(cv,-(10-v.x)*s,-(60-v.y)*s); return o; }
+function out(o){ const f=document.createElement('canvas'); f.width=W; f.height=H; const x=f.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(o,0,0,W,H); return f; }
+window.go=(async()=>{ await document.fonts.load('80px Limelight'); Francis.mount(document.getElementById('h')); if(!await Francis.load()) throw new Error('WebGL indisponible'); })();
+</script></body></html>
