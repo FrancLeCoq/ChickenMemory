@@ -62,7 +62,7 @@ const I18N = {
     hintNoPoints:'0 PTS',
     hintedPairs:n=>`${n} hinted pair${n>1?'s':''} · 0 pts`,
     comboLbl:c=>`COMBO x${c}!`, perfect:'Flawless',
-    crow:'COCK-A-DOODLE-DOO!'
+    crow:'COCK-A-DOODLE!'
   }
 };
 /* Ce que dit Francis — des phrases courtes, tirées au sort */
